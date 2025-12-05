@@ -1,42 +1,67 @@
-# TODO: change modes
-# Tiny: base_size = 512, image_size = 512, crop_mode = False
-# Small: base_size = 640, image_size = 640, crop_mode = False
-# Base: base_size = 1024, image_size = 1024, crop_mode = False
-# Large: base_size = 1280, image_size = 1280, crop_mode = False
-# Gundam: base_size = 1024, image_size = 640, crop_mode = True
+# ==========================
+# DeepSeek-OCR Configuration
+# ==========================
 
-BASE_SIZE = 1024
-IMAGE_SIZE = 640
-CROP_MODE = True
-MIN_CROPS= 2
-MAX_CROPS= 6 # max:9; If your GPU memory is small, it is recommended to set it to 6.
-MAX_CONCURRENCY = 100 # If you have limited GPU memory, lower the concurrency count.
-NUM_WORKERS = 64 # image pre-process (resize/padding) workers 
-PRINT_NUM_VIS_TOKENS = False
-SKIP_REPEAT = True
-MODEL_PATH = 'deepseek-ai/DeepSeek-OCR' # change to your model path
-
-# TODO: change INPUT_PATH
-# .pdf: run_dpsk_ocr_pdf.py; 
-# .jpg, .png, .jpeg: run_dpsk_ocr_image.py; 
-# Omnidocbench images path: run_dpsk_ocr_eval_batch.py
-
-INPUT_PATH = '' 
-OUTPUT_PATH = ''
-
-PROMPT = '<image>\n<|grounding|>Convert the document to markdown.'
-# PROMPT = '<image>\nFree OCR.'
-# TODO commonly used prompts
-# document: <image>\n<|grounding|>Convert the document to markdown.
-# other image: <image>\n<|grounding|>OCR this image.
-# without layouts: <image>\nFree OCR.
-# figures in document: <image>\nParse the figure.
-# general: <image>\nDescribe this image in detail.
-# rec: <image>\nLocate <|ref|>xxxx<|/ref|> in the image.
-# '先天下之忧而忧'
-# .......
-
-
+import os
 from transformers import AutoTokenizer
 
+# -------------------------------------------------------------------------
+# Model Modes
+# -------------------------------------------------------------------------
+# Choose ONE preset below by uncommenting or assigning manually.
+# Each preset defines the visual encoder base and crop behavior.
+
+# Tiny
+# BASE_SIZE, IMAGE_SIZE, CROP_MODE = 512, 512, False
+
+# Small
+# BASE_SIZE, IMAGE_SIZE, CROP_MODE = 640, 640, False
+
+# Base (default recommended for most setups)
+BASE_SIZE, IMAGE_SIZE, CROP_MODE = 1024, 640, True  # “Gundam” style: mix of Base + cropped
+
+# Large
+# BASE_SIZE, IMAGE_SIZE, CROP_MODE = 1280, 1280, False
+
+# Gundam (high-resolution + cropped regions)
+# BASE_SIZE, IMAGE_SIZE, CROP_MODE = 1024, 640, True
+
+# -------------------------------------------------------------------------
+# Performance & Model Parameters
+# -------------------------------------------------------------------------
+MIN_CROPS = 2
+MAX_CROPS = 9             # Reduce if you hit CUDA OOM; try 6 on 24GB GPUs
+MAX_CONCURRENCY = 100     # Decrease for limited VRAM
+NUM_WORKERS = 64          # Parallel image preprocess threads
+PRINT_NUM_VIS_TOKENS = False
+SKIP_REPEAT = True
+MODEL_PATH = 'deepseek-ai/DeepSeek-OCR'  # or your fine-tuned path
+
+# ------------------------------------------------------------------------- 
+# Prompts
+# -------------------------------------------------------------------------
+PROMPT = '<image>\n<|grounding|>Convert the document to markdown.'
+# Common alternatives:
+# PROMPT = '<image>\nFree OCR.'                            # Simple OCR, no structure
+# PROMPT = '<image>\n<|grounding|>OCR this image.'         # Layout OCR
+# PROMPT = '<image>\n<|grounding|>Parse the figure.'       # For figures/diagrams
+# PROMPT = '<image>\nDescribe this image in detail.'        # Captioning mode
+# PROMPT = '<image>\nLocate <|ref|>xxxx<|/ref|> in the image.'  # Region-specific rec
+# PROMPT = '<image>\n<|grounding|>Convert to markdown (Chinese).' # Example localized
+
+# -------------------------------------------------------------------------
+# Tokenizer
+# -------------------------------------------------------------------------
 TOKENIZER = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+
+# -------------------------------------------------------------------------
+# Tokenizer
+# -------------------------------------------------------------------------
+
+def list_top_level_folders(base_path):
+    """Return a list of only the immediate subfolders (non-recursive)."""
+    return [
+        os.path.join(base_path, d)
+        for d in os.listdir(base_path)
+        if os.path.isdir(os.path.join(base_path, d))
+    ]
